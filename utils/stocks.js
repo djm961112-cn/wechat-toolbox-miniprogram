@@ -17,6 +17,14 @@ function rulePayload(form, original) {
   }
 }
 
+function rulePresentation(rule) {
+  const target = rule.comparison === 'HIT' || rule.comparison === 'EQ'
+  return {
+    label: target ? `到价 ${rule.threshold}元` : `${rule.metric === 'PRICE' ? '价格' : '日涨跌幅'} ${rule.comparison === 'GTE' ? '≥' : '≤'} ${rule.threshold}${rule.metric === 'PRICE' ? '元' : '%'}`,
+    modeText: rule.repeatMode === 'PERMANENT' ? '永久' : rule.repeatMode === 'ONCE' ? '一次' : '旧版每日一次'
+  }
+}
+
 function normalizeCode(input) {
   const code = String(input || '').trim().toUpperCase()
   if (/^(SH|SZ)\.\d{6}$/.test(code)) return code
@@ -33,4 +41,4 @@ function normalizeBarkKey(input) {
   return key
 }
 
-module.exports = { stockRequest, rulePayload, normalizeCode, normalizeBarkKey }
+module.exports = { stockRequest, rulePayload, rulePresentation, normalizeCode, normalizeBarkKey }

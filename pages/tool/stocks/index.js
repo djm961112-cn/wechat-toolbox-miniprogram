@@ -1,7 +1,7 @@
-const { stockRequest, rulePayload, normalizeCode, normalizeBarkKey } = require('../../../utils/stocks')
+const { stockRequest, rulePayload, rulePresentation, normalizeCode, normalizeBarkKey } = require('../../../utils/stocks')
 const { ensureToolLogin } = require('../../../utils/tool-access')
 
-const emptyForm = () => ({ requestId: `rule-${Date.now()}-${Math.random().toString(36).slice(2)}`, symbol: '', metric: 'PRICE', comparison: 'GTE', threshold: '', repeatMode: 'ONCE', enabled: true, matchCurrent: false })
+const emptyForm = () => ({ requestId: `rule-${Date.now()}-${Math.random().toString(36).slice(2)}`, symbol: '', metric: 'PRICE', comparison: 'HIT', threshold: '', repeatMode: 'ONCE', enabled: true, matchCurrent: true })
 function displayTime(input) {
   const date = new Date(input)
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('zh-CN', { hour12: false })
@@ -41,8 +41,8 @@ Page({
     await this.refreshDashboard()
     try {
       const [rules, events, devices] = await Promise.all([stockRequest('stocks/rules'), stockRequest('stocks/events'), stockRequest('stock-devices')])
-      if (this.visible) this.setData({ rules: rules.map(r => ({ ...r, label: `${r.metric === 'PRICE' ? '价格' : '日涨跌幅'} ${r.comparison === 'GTE' ? '≥' : '≤'} ${r.threshold}${r.metric === 'PRICE' ? '元' : '%'}`, modeText: r.repeatMode === 'ONCE' ? '一次' : '每日一次' })),
-        events: events.map(e => ({ ...e, timeText: displayTime(e.sourceTime) })), devices })
+      if (this.visible) this.setData({ rules: rules.map(r => ({ ...r, ...rulePresentation(r) })),
+        events: events.map(e => ({ ...e, title: e.stockName && !e.title.includes(e.stockName) ? `${e.stockName}（${e.symbol}） ${e.title}` : e.title, timeText: displayTime(e.sourceTime) })), devices })
     } catch (error) { if (this.visible) this.setData({ error: error.message }) }
   },
   inputKeyword(e) { this.setData({ keyword: e.detail.value }) },
@@ -68,14 +68,11 @@ Page({
     const rule = this.data.rules.find(r => String(r.id) === String(e.currentTarget.dataset.id))
     if (!rule) return
     this.editingRule = rule
-    this.setData({ form: { ...rule, threshold: String(rule.threshold), matchCurrent: false }, editingId: rule.id })
+    this.setData({ form: { ...rule, metric: 'PRICE', comparison: 'HIT', threshold: rule.metric === 'PRICE' ? String(rule.threshold) : '', repeatMode: rule.repeatMode === 'PERMANENT' ? 'PERMANENT' : 'ONCE', matchCurrent: true }, legacyRule: !['HIT', 'EQ'].includes(rule.comparison), editingId: rule.id })
   },
   inputThreshold(e) { this.setData({ 'form.threshold': e.detail.value }) },
-  metric(e) { this.setData({ 'form.metric': Number(e.detail.value) === 0 ? 'PRICE' : 'DAY_CHANGE_PCT' }) },
-  comparison(e) { this.setData({ 'form.comparison': Number(e.detail.value) === 0 ? 'GTE' : 'LTE' }) },
-  repeat(e) { this.setData({ 'form.repeatMode': Number(e.detail.value) === 0 ? 'ONCE' : 'DAILY_ONCE' }) },
+  repeat(e) { this.setData({ 'form.repeatMode': Number(e.detail.value) === 0 ? 'ONCE' : 'PERMANENT' }) },
   enabled(e) { this.setData({ 'form.enabled': e.detail.value }) },
-  matchCurrent(e) { this.setData({ 'form.matchCurrent': e.detail.value }) },
   async saveRule() {
     await this.perform(async () => {
       const body = rulePayload(this.data.form, this.data.editingId ? this.editingRule : null)
