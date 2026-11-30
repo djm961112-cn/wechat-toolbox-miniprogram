@@ -25,6 +25,13 @@ function rulePresentation(rule) {
   }
 }
 
+function scanRequestFromOptions(options = {}) {
+  let scene
+  try { scene = decodeURIComponent(String(options.scene || options.loginSession || '')) } catch (_) { return '' }
+  if (/^[a-f0-9]{32}$/.test(scene)) return `${scene.slice(0, 8)}-${scene.slice(8, 12)}-${scene.slice(12, 16)}-${scene.slice(16, 20)}-${scene.slice(20)}`
+  return /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(scene) ? scene : ''
+}
+
 function normalizeCode(input) {
   const code = String(input || '').trim().toUpperCase()
   if (/^(SH|SZ)\.\d{6}$/.test(code)) return code
@@ -41,4 +48,4 @@ function normalizeBarkKey(input) {
   return key
 }
 
-module.exports = { stockRequest, rulePayload, rulePresentation, normalizeCode, normalizeBarkKey }
+module.exports = { stockRequest, rulePayload, rulePresentation, scanRequestFromOptions, normalizeCode, normalizeBarkKey }

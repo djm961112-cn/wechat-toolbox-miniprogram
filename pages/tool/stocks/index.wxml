@@ -1,4 +1,5 @@
 <view class="page">
+  <view wx:if="{{scanLoginStatus}}" class="card"><view class="title">电脑扫码登录</view><view>{{scanLoginStatus}}</view></view>
   <view class="card status"><view class="title">股票监控</view><text>{{providerState}}</text><view class="muted">监控在服务器运行，退出小程序后仍继续。</view><view wx:if="{{error}}" class="error">{{error}}</view></view>
   <view class="tabs"><view data-tab="watch" bindtap="selectTab" class="{{tab==='watch'?'active':''}}">自选</view><view data-tab="rules" bindtap="selectTab" class="{{tab==='rules'?'active':''}}">规则</view><view data-tab="history" bindtap="selectTab" class="{{tab==='history'?'active':''}}">告警</view><view data-tab="settings" bindtap="selectTab" class="{{tab==='settings'?'active':''}}">设置</view></view>
   <block wx:if="{{tab==='watch'}}">

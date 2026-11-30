@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict')
-const { normalizeCode, rulePayload, rulePresentation, normalizeBarkKey } = require('../utils/stocks')
+const { normalizeCode, rulePayload, rulePresentation, scanRequestFromOptions, normalizeBarkKey } = require('../utils/stocks')
 assert.equal(normalizeCode('600519'), 'SH.600519')
 assert.equal(normalizeCode('000001'), 'SZ.000001')
 assert.equal(normalizeCode('sz.300750'), 'SZ.300750')
@@ -17,3 +17,8 @@ console.log('PASS: stock code normalization and rule threshold/version contract'
 
 assert.deepEqual(rulePresentation({ comparison: 'HIT', threshold: 10, repeatMode: 'PERMANENT' }), { label: '到价 10元', modeText: '永久' })
 assert.equal(rulePresentation({ metric: 'PRICE', comparison: 'GTE', threshold: 10, repeatMode: 'DAILY_ONCE' }).modeText, '旧版每日一次')
+
+assert.equal(scanRequestFromOptions({ scene: '0123456789abcdef0123456789abcdef' }), '01234567-89ab-cdef-0123-456789abcdef')
+assert.equal(scanRequestFromOptions({ scene: '%xx' }), '')
+assert.equal(scanRequestFromOptions({ scene: 'openid-or-login-token' }), '')
+assert.equal(scanRequestFromOptions({ loginSession: '01234567-89ab-cdef-0123-456789abcdef' }), '01234567-89ab-cdef-0123-456789abcdef')

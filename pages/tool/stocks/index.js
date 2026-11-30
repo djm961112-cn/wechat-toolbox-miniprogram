@@ -1,4 +1,4 @@
-const { stockRequest, rulePayload, rulePresentation, normalizeCode, normalizeBarkKey } = require('../../../utils/stocks')
+const { stockRequest, rulePayload, rulePresentation, scanRequestFromOptions, normalizeCode, normalizeBarkKey } = require('../../../utils/stocks')
 const { ensureToolLogin } = require('../../../utils/tool-access')
 
 const emptyForm = () => ({ requestId: `rule-${Date.now()}-${Math.random().toString(36).slice(2)}`, symbol: '', metric: 'PRICE', comparison: 'HIT', threshold: '', repeatMode: 'ONCE', enabled: true, matchCurrent: true })
@@ -10,12 +10,16 @@ function displayTime(input) {
 Page({
   data: { tab: 'watch', providerState: '连接中', error: '', watchlist: [], rules: [], events: [], devices: [],
     keyword: '', searchResults: [], form: emptyForm(), editingId: null, pairCode: '', barkKey: '', barkConfigured: false, busy: false },
+  onLoad(options) { this.scanRequestId = scanRequestFromOptions(options) },
   async onShow() {
     this.visible = true
     const generation = this.showGeneration = (this.showGeneration || 0) + 1
     clearInterval(this.timer)
     if (!await ensureToolLogin('stocks') || !this.visible || generation !== this.showGeneration) return
+    const entry = typeof wx.getEnterOptionsSync === 'function' ? wx.getEnterOptionsSync() : null
+    if (entry && entry.path === 'pages/tool/stocks/index') this.scanRequestId = scanRequestFromOptions(entry.query) || this.scanRequestId
     await this.refreshAll()
+    if (this.scanRequestId && this.visible && generation === this.showGeneration) await this.confirmScanLogin(this.scanRequestId)
     if (!this.visible || generation !== this.showGeneration) return
     this.timer = setInterval(() => this.refreshDashboard(), 3000)
   },
@@ -81,6 +85,22 @@ Page({
     })
   },
   async deleteRule(e) { await this.perform(async () => { await stockRequest(`stocks/rules/${e.currentTarget.dataset.id}`, 'DELETE'); await this.refreshAll() }) },
+  async confirmScanLogin(id) {
+    if (this.scanConfirming || this.scanHandledRequest === id) return
+    this.scanConfirming = true
+    try {
+      const device = await stockRequest(`stock-devices/scan-login/${id}`)
+      if (!this.visible) return
+      this.scanHandledRequest = id
+      const result = await new Promise(resolve => wx.showModal({ title: '确认电脑登录', content: `允许“${device.name}”登录你的股票监控，查看自选并配置提醒？`, success: resolve, fail: () => resolve({ confirm: false }) }))
+      if (result.confirm) {
+        await stockRequest(`stock-devices/scan-login/${id}/approve`, 'POST')
+        this.setData({ scanLoginStatus: '已确认，请回到 Mac 选择仅本次使用或保存登录。' })
+        wx.showToast({ title: '已确认电脑登录', icon: 'success' })
+      } else this.setData({ scanLoginStatus: '已取消本次确认。需要登录时请在 Mac 刷新二维码后重新扫描。' })
+    } catch (error) { this.scanHandledRequest = id; this.setData({ scanLoginStatus: '登录未完成：' + (error.message || '请在 Mac 刷新二维码后重试') }); this.alert(error) }
+    finally { this.scanConfirming = false }
+  },
   inputPair(e) { this.setData({ pairCode: e.detail.value }) },
   async approvePair() {
     const code = this.data.pairCode.trim()
